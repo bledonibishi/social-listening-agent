@@ -5,8 +5,8 @@ export default function Home() {
         Social Listening Outreach Agent
       </h1>
       <p className="text-base text-neutral-600 dark:text-neutral-400">
-        Enter keywords or hashtags, find people talking about life events, and
-        review a suggested reply for each one. Nothing is sent automatically.
+        Enter keywords or hashtags, find people talking about life events, and review a
+        suggested reply for each one. Nothing is sent automatically.
       </p>
     </main>
   );
