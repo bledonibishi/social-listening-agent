@@ -15,7 +15,8 @@
     "db:studio": "drizzle-kit studio",
     "test": "vitest run",
     "test:watch": "vitest",
-    "try:source": "tsx --env-file=.env.local scripts/try-source.ts"
+    "try:source": "tsx --env-file=.env.local scripts/try-source.ts",
+    "try:analyze": "tsx --env-file=.env.local scripts/try-analyze.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
