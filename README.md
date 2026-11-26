@@ -1,22 +1,73 @@
 # Social Listening Outreach Agent
 
-A tool that finds people publicly discussing life events (a new baby, buying a
-house, losing a parent, starting a business), collects what they said, and
-suggests a thoughtful reply for each person.
+Finds people publicly talking about life events that suggest they may need life
+insurance (a new baby, buying a house, losing a parent, starting a business),
+collects what they said, and suggests a thoughtful message for each person.
 
-**Nothing is sent automatically.** Every suggested message is reviewed by a
-person, who sends it themselves.
+**Nothing is sent automatically.** A person reviews every suggested message and
+sends it themselves on the platform.
+
+- Live app: https://social-listening-agent-bipa3.vercel.app
+
+## How it works
+
+1. **Input:** a user enters keywords or hashtags.
+2. **Find:** each keyword is searched on the selected platforms through their
+   official APIs. Posts are normalized to one shape and de-duplicated.
+3. **Suggest:** Claude reads each post, classifies the life event, scores
+   relevance and sensitivity, and drafts a reply.
+4. **Review:** a person approves, edits or rejects each draft, opens the original
+   post, and marks the message as sent once they have sent it themselves.
 
 ## Stack
 
-- Next.js (App Router) + TypeScript
-- Tailwind CSS
+| Layer      | Choice                               |
+| ---------- | ------------------------------------ |
+| App        | Next.js 16 (App Router) + TypeScript |
+| UI         | Tailwind CSS + shadcn/ui             |
+| Database   | PostgreSQL on Neon, Drizzle ORM      |
+| Validation | Zod                                  |
+| AI         | Claude API (Anthropic SDK)           |
+| Sources    | Bluesky (AT Protocol official API)   |
+| Tests      | Vitest                               |
+| Hosting    | Vercel, CI on GitHub Actions         |
+
+## Project structure
+
+```
+src/
+  app/                 pages and route handlers (UI layer)
+  components/ui/       shadcn/ui components
+  server/              server-only code, never sent to the browser
+    db/                schema, connection pool, Drizzle client
+    sources/           one adapter per platform + shared interface
+tests/                 unit tests
+scripts/               developer scripts
+drizzle/               SQL migrations
+```
 
 ## Getting started
 
+Requirements: Node 22, a Neon database, an Anthropic API key and a Bluesky App
+Password.
+
 ```bash
 npm install
-npm run dev
+cp .env.example .env.local   # then fill in the values
+npm run db:migrate           # create the tables
+npm run dev                  # http://localhost:3000
 ```
 
-Open http://localhost:3000.
+## Scripts
+
+| Command                                      | What it does                           |
+| -------------------------------------------- | -------------------------------------- |
+| `npm run dev`                                | Start the dev server                   |
+| `npm run build`                              | Production build                       |
+| `npm run lint` / `typecheck`                 | ESLint / TypeScript checks             |
+| `npm test`                                   | Run unit tests                         |
+| `npm run format`                             | Format with Prettier                   |
+| `npm run db:generate`                        | Create a migration from schema changes |
+| `npm run db:migrate`                         | Apply migrations                       |
+| `npm run db:studio`                          | Browse the database                    |
+| `npm run try:source -- bluesky "new baby" 5` | Search a platform from the terminal    |
