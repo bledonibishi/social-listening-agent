@@ -22,16 +22,18 @@ Run: `gh pr list --base dev --head $(git branch --show-current) --json number,ti
 
 If a PR already exists, report its URL and stop.
 
-## 3. Prerequisites — build, typecheck, tests
+## 3. Prerequisites — lint, format, typecheck, tests, build
 
-This is a single-package Next.js app using npm (`package-lock.json`). Run these at the repo root, in this order:
+This is a single-package Next.js app using npm (`package-lock.json`). Run these at the repo root, in this order (fastest first). They mirror the CI workflow, so a PR that passes here should pass CI too:
 
 1. **Install**: if `package.json` or `package-lock.json` is part of the diff, run `npm install` first so `node_modules` actually reflects the change.
-2. **Build**: `npm run build`. A broken tsconfig, a bad import, or a Next.js config error will fail the build even when nothing else catches it.
-3. **Typecheck**: `npm run typecheck` (runs `tsc --noEmit`).
-4. **Tests**: `npm test` (runs Vitest once).
+2. **Lint**: `npm run lint` (ESLint).
+3. **Format**: `npm run format:check` (Prettier). If it fails, report the files it lists; do not reformat them yourself.
+4. **Typecheck**: `npm run typecheck` (runs `next typegen && tsc --noEmit`).
+5. **Tests**: `npm test` (runs Vitest once).
+6. **Build**: `npm run build`. A broken tsconfig, a bad import, or a Next.js config error will fail the build even when nothing else catches it.
 
-If build, typecheck or tests fail, stop. Report which check failed, and do not create the PR — fix the failure (or ask the user how to proceed) first. Do not skip this step and do not create the PR with a failing build, typecheck or test run.
+If any of these fail, stop. Report which check failed, and do not create the PR — fix the failure (or ask the user how to proceed) first. Do not skip this step and do not create the PR with a failing check.
 
 ## 4. Draft the PR
 
@@ -64,12 +66,12 @@ EOF
 
 ## 6. Report back
 
-Print the PR URL so the user can open it directly. Confirm that build, typecheck and tests ran and passed.
+Print the PR URL so the user can open it directly. Confirm that lint, format, typecheck, tests and build ran and passed.
 
 ## Rules
 
 - Always target `dev`, never `main`.
 - Do not push the branch — assume it is already pushed. If it is not, warn the user and stop.
 - Do not amend commits or change any files — except to fix a failure found in step 3 (a broken build or a type error). Fixing that is in scope; anything else is not.
-- Never create the PR if the build, typecheck or tests failed. This is not optional, and it is not enough to just report the failure and create the PR anyway.
+- Never create the PR if any prerequisite check (lint, format, typecheck, tests, build) failed. This is not optional, and it is not enough to just report the failure and create the PR anyway.
 - Keep the summary factual — describe what the code does, not the process of writing it.
