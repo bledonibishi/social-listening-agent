@@ -75,6 +75,24 @@ targeting new homeowners), politics and pet posts were rejected with clear
 reasons. First-home announcements scored 90-95 with specific, warm replies. Grief posts
 are classified as losing_parent with high sensitivity and no draft.
 
+**Pipeline: search and analysis are separate steps.**
+`runSearch` queries every keyword on every platform in parallel (a failing query
+doesn't stop the others), removes duplicates, skips posts too short to judge,
+and saves authors, posts and links in one transaction. `analyzeNextBatch` then
+analyzes 10 unanalyzed posts at a time, 5 calls in parallel (about 7 seconds per
+batch). Batches keep every request well under the serverless time limit and let
+the UI show progress. A failed post stays unanalyzed so it can be retried, and
+the loop stops when a batch makes no progress, so one bad post can't loop
+forever.
+
+**Never pay twice for the same post.** Posts are upserted by (platform,
+external_id) and only posts without an analysis are sent to Claude. Re-running a
+19-post search analyzed 0 posts and took 0.1 seconds.
+
+**More posts per keyword.** 25 instead of 5 raised the yield from 2 contactable
+people out of 22 posts to 5 out of 19 for a first-home search. Among the
+rejections: a competing insurance agency and a flooring company ad.
+
 ## Where AI helped
 
 - Scaffolding the project, tooling and the Drizzle schema quickly.
