@@ -4,7 +4,7 @@ import { parseEnv } from "@neon/env";
 import { attachDatabasePool } from "@vercel/functions";
 import { Pool } from "pg";
 
-import neonConfig from "../../neon";
+import neonConfig from "../../../neon";
 
 // Pooled connection (DATABASE_URL, PgBouncer) for app traffic.
 // Use DATABASE_URL_UNPOOLED for migrations and session-level work.
