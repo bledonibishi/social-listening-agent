@@ -42,6 +42,39 @@ own. The session token is cached for an hour because logins are rate-limited.
 First live searches returned celebrity news and ads for `#newbaby`. Keyword
 search finds candidates; the AI step decides which ones are real life events.
 
+**AI analysis: one structured call per post.**
+Claude (`claude-opus-5-5`) gets one post and returns typed JSON: life event,
+relevance 0-100, sensitivity, should_contact, a short reasoning for the reviewer
+and the draft reply. Structured outputs plus a Zod schema mean the response is
+validated, not parsed from free text. The enums come from the database schema so
+they can't drift. It's a single call, not an agent: the steps are fixed, so an
+agent loop would add cost and unpredictability for no gain.
+
+- Effort is `low`: classifying one short post doesn't need deep reasoning, and
+  it keeps each call around 2-4 seconds.
+- Server-side fallbacks are on: if the model declines a request, the API retries
+  it on a fallback model in the same call.
+- The post text sits inside `<post>` tags and the prompt says to ignore any
+  instructions in it (prompt injection from public posts).
+- Our code enforces the key rule even if the model slips: no draft unless
+  should_contact, and no should_contact without a draft.
+
+**Outreach rules in the prompt.**
+First touch is a genuine human reply: no insurance, products, links or "DM me".
+Replies stay under 280 characters (Bluesky's limit is 300).
+
+**High-sensitivity posts are never contacted.** Grief, serious illness and
+financial distress are classified and shown to the team as flagged, but get no
+draft. An insurer's outreach team should not approach someone in that state, and
+a fixed rule is consistent where model judgement was not (see below). This means
+"losing a parent" posts are found but never drafted; the alternative would be a
+deterministic condolences-only draft, which is a business decision for Amanet.
+
+**Results on live posts.** Celebrity news, ads (including a flooring company
+targeting new homeowners), politics and pet posts were rejected with clear
+reasons. First-home announcements scored 90-95 with specific, warm replies. Grief posts
+are classified as losing_parent with high sensitivity and no draft.
+
 ## Where AI helped
 
 - Scaffolding the project, tooling and the Drizzle schema quickly.
@@ -49,6 +82,11 @@ search finds candidates; the AI step decides which ones are real life events.
 
 ## Where AI got things wrong
 
+- The same borderline grief post (recent loss of both parents, miscarriage,
+  debt) got a condolences draft on one run and "do not contact" on the next.
+  Model judgement on borderline cases is not deterministic, so the rule is now
+  fixed: high sensitivity is never contacted, enforced in the prompt and in
+  code, with a unit test.
 - The AI-generated Neon setup added object storage (an S3 bucket, 4 packages
   and a health check) that this app never uses. Removed it.
 - Wrote a script with top-level `await`, which fails because the project isn't
