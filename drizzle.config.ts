@@ -7,7 +7,7 @@ if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 // Migrations use the direct (unpooled) connection: PgBouncer's transaction
 // pooling doesn't support everything a migration may need.
-const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
+const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 if (!url) throw new Error("Set DATABASE_URL_UNPOOLED or DATABASE_URL in .env.local");
 
 export default defineConfig({
