@@ -10,6 +10,7 @@ Follow these steps exactly:
 ## 1. Gather context
 
 Run these in parallel:
+
 - `git status` — confirm there are no uncommitted changes to warn about
 - `git log origin/dev..HEAD --oneline` — list all commits being merged
 - `git diff origin/dev...HEAD --stat` — list changed files
@@ -35,6 +36,7 @@ If build, typecheck or tests fail, stop. Report which check failed, and do not c
 ## 4. Draft the PR
 
 From the commits and diff, write:
+
 - **Title**: short (≤60 chars), imperative, describes the overall change (e.g. "Add leads/patients tables and role-based nav")
 - **Summary**: 3–5 bullet points covering what changed and why (focus on the _what_ the reviewer needs to know, not a commit-by-commit list)
 - **Test plan**: checklist of things the reviewer should verify (build passes, key UI flows, DB migrations, etc.)
@@ -65,6 +67,7 @@ EOF
 Print the PR URL so the user can open it directly. Confirm that build, typecheck and tests ran and passed.
 
 ## Rules
+
 - Always target `dev`, never `main`.
 - Do not push the branch — assume it is already pushed. If it is not, warn the user and stop.
 - Do not amend commits or change any files — except to fix a failure found in step 3 (a broken build or a type error). Fixing that is in scope; anything else is not.
