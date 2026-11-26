@@ -14,7 +14,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "try:source": "tsx --env-file=.env.local scripts/try-source.ts"
   },
   "dependencies": {
     "@neon/config": "^1.14.8",
