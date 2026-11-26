@@ -55,6 +55,10 @@ search finds candidates; the AI step decides which ones are real life events.
   an ES module. Wrapped it in a `main()` function.
 - Installed Vitest 5 without noticing it needs newer Node type definitions than
   the scaffold had. Fixed by matching `@types/node` to Node 22.
+- Set up `typecheck` as plain `tsc`, which only passed locally because Next.js
+  had already generated route types (like `LayoutProps`) into `.next/`. The
+  first CI run on a fresh checkout caught it. Fixed by running `next typegen`
+  before `tsc`.
 
 ## Ideas for later
 
