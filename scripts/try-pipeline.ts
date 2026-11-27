@@ -21,7 +21,7 @@ async function main() {
       `Batch: ${batch.analyzed} analyzed, ${batch.failed} failed, ` +
         `${batch.remaining}/${batch.total} left (${((Date.now() - started) / 1000).toFixed(1)}s)`,
     );
-    if (batch.remaining === 0 || batch.analyzed === 0) break;
+    if (batch.remaining === 0 || batch.analyzed + batch.failed === 0) break;
   }
 }
 
