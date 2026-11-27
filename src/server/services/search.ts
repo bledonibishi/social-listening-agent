@@ -8,6 +8,10 @@ export const POSTS_PER_KEYWORD = 25;
 // Shorter posts rarely say enough to tell a real life event; skipping them
 // saves AI calls.
 const MIN_TEXT_LENGTH = 20;
+// Congratulating someone months after the fact feels odd, so older posts are
+// skipped without asking the AI.
+export const MAX_POST_AGE_DAYS = 60;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface SearchSummary {
   searchId: string;
@@ -35,9 +39,12 @@ export async function runSearch(input: {
     const queries = input.platforms.flatMap((platform) =>
       keywords.map((keyword) => ({ platform, keyword })),
     );
+    // Ask for recent posts only, so the per-keyword limit isn't spent on posts
+    // isWorthAnalyzing would drop anyway.
+    const since = new Date(Date.now() - MAX_POST_AGE_DAYS * DAY_MS);
     // Query the platforms in parallel; one failing query doesn't stop the rest.
     const results = await mapSettled(queries, 4, ({ platform, keyword }) =>
-      getSource(platform).search(keyword, { limit: POSTS_PER_KEYWORD }),
+      getSource(platform).search(keyword, { limit: POSTS_PER_KEYWORD, since }),
     );
 
     const found: FoundPost[] = [];
@@ -56,7 +63,7 @@ export async function runSearch(input: {
       throw new Error("Every search query failed");
     }
 
-    const unique = dedupePosts(found).filter(isWorthAnalyzing);
+    const unique = dedupePosts(found).filter((f) => isWorthAnalyzing(f));
     await saveFoundPosts(search.id, unique);
     await completeSearch(search.id);
 
@@ -96,7 +103,17 @@ export function dedupePosts(found: FoundPost[]): FoundPost[] {
   });
 }
 
-/** A cheap check before spending an AI call on a post. */
-export function isWorthAnalyzing({ post }: FoundPost): boolean {
-  return post.text.trim().length >= MIN_TEXT_LENGTH;
+/**
+ * A cheap check before spending an AI call on a post: long enough to say
+ * something, and recent. Posts without a date are kept; the AI sees "unknown".
+ */
+export function isWorthAnalyzing({ post }: FoundPost, now = new Date()): boolean {
+  if (post.text.trim().length < MIN_TEXT_LENGTH) return false;
+  if (
+    post.postedAt &&
+    now.getTime() - post.postedAt.getTime() > MAX_POST_AGE_DAYS * DAY_MS
+  ) {
+    return false;
+  }
+  return true;
 }

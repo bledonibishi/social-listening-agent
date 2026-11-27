@@ -2,6 +2,9 @@ import { z } from "zod";
 
 import type { NormalizedPost, SearchOptions, SourceAdapter } from "./types";
 
+// A stuck request should fail the query (the others still run), not hang the search.
+const REQUEST_TIMEOUT_MS = 10_000;
+
 // Bluesky's official API (AT Protocol). We call it through the bsky.social
 // server, which requires a logged-in session for search.
 // Docs: https://docs.bsky.app/docs/api/app-bsky-feed-search-posts
@@ -83,6 +86,7 @@ async function getAccessToken(forceRefresh = false): Promise<string> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ identifier, password }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!res.ok) {
     throw new Error(`Bluesky login failed (${res.status})`);
@@ -95,23 +99,36 @@ async function getAccessToken(forceRefresh = false): Promise<string> {
 
 // --- Search ---------------------------------------------------------------------
 
-async function fetchSearch(keyword: string, limit: number, token: string) {
+/**
+ * Bluesky matches the words of a query anywhere in a post, so "first home"
+ * also finds "first time ... home game". Quoting multi-word keywords makes it
+ * an exact phrase. Hashtags and keywords the user already quoted are left alone.
+ */
+export function toSearchQuery(keyword: string): string {
+  const trimmed = keyword.trim();
+  if (!/\s/.test(trimmed) || trimmed.includes('"')) return trimmed;
+  return `"${trimmed}"`;
+}
+
+async function fetchSearch(keyword: string, options: SearchOptions, token: string) {
   const params = new URLSearchParams({
-    q: keyword,
-    limit: String(Math.min(limit, MAX_LIMIT)),
+    q: toSearchQuery(keyword),
+    limit: String(Math.min(options.limit, MAX_LIMIT)),
     sort: "latest",
   });
+  if (options.since) params.set("since", options.since.toISOString());
   return fetch(`${SERVICE_URL}/app.bsky.feed.searchPosts?${params}`, {
     headers: { Authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 }
 
-async function search(keyword: string, { limit }: SearchOptions) {
-  let res = await fetchSearch(keyword, limit, await getAccessToken());
+async function search(keyword: string, options: SearchOptions) {
+  let res = await fetchSearch(keyword, options, await getAccessToken());
 
   // The token may have expired early: log in again once and retry.
   if (res.status === 401) {
-    res = await fetchSearch(keyword, limit, await getAccessToken(true));
+    res = await fetchSearch(keyword, options, await getAccessToken(true));
   }
   if (!res.ok) {
     throw new Error(`Bluesky search failed (${res.status})`);

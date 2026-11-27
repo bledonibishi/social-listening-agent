@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, sql } from "drizzle-orm";
 
 import { getDb } from "../db";
 import { analyses, authors, posts, searchResults } from "../db/schema";
@@ -91,10 +91,11 @@ export type StoredPost = typeof posts.$inferSelect & {
   author: { handle: string; displayName: string | null; profileUrl: string | null };
 };
 
-/** Posts found by a search that haven't been analyzed yet. */
+/** Posts found by a search that haven't been analyzed yet and haven't failed too often. */
 export async function findUnanalyzedPosts(
   searchId: string,
   limit: number,
+  maxAttempts: number,
 ): Promise<StoredPost[]> {
   const rows = await getDb()
     .select({ post: posts, author: authors })
@@ -102,7 +103,13 @@ export async function findUnanalyzedPosts(
     .innerJoin(posts, eq(posts.id, searchResults.postId))
     .innerJoin(authors, eq(authors.id, posts.authorId))
     .leftJoin(analyses, eq(analyses.postId, posts.id))
-    .where(and(eq(searchResults.searchId, searchId), isNull(analyses.id)))
+    .where(
+      and(
+        eq(searchResults.searchId, searchId),
+        isNull(analyses.id),
+        lt(posts.analysisAttempts, maxAttempts),
+      ),
+    )
     .orderBy(posts.postedAt)
     .limit(limit);
 
@@ -116,17 +123,41 @@ export async function findUnanalyzedPosts(
   }));
 }
 
-/** How many of a search's posts are analyzed, and how many are left. */
+export interface AnalysisProgress {
+  total: number;
+  analyzed: number;
+  /** Not analyzed and out of attempts: skipped for good. */
+  gaveUp: number;
+}
+
+/** How many of a search's posts are analyzed, skipped after failing, or still to do. */
 export async function countAnalysisProgress(
   searchId: string,
-): Promise<{ total: number; analyzed: number }> {
+  maxAttempts: number,
+): Promise<AnalysisProgress> {
   const [row] = await getDb()
     .select({
       total: sql<number>`count(*)::int`,
       analyzed: sql<number>`count(${analyses.id})::int`,
+      gaveUp: sql<number>`count(*) filter (where ${analyses.id} is null and ${posts.analysisAttempts} >= ${maxAttempts})::int`,
     })
     .from(searchResults)
+    .innerJoin(posts, eq(posts.id, searchResults.postId))
     .leftJoin(analyses, eq(analyses.postId, searchResults.postId))
     .where(eq(searchResults.searchId, searchId));
-  return row ?? { total: 0, analyzed: 0 };
+  return row ?? { total: 0, analyzed: 0, gaveUp: 0 };
+}
+
+/** Records a failed analysis attempt and why it failed. */
+export async function recordAnalysisFailure(
+  postId: string,
+  error: string,
+): Promise<void> {
+  await getDb()
+    .update(posts)
+    .set({
+      analysisAttempts: sql`${posts.analysisAttempts} + 1`,
+      lastAnalysisError: error.slice(0, 500),
+    })
+    .where(eq(posts.id, postId));
 }

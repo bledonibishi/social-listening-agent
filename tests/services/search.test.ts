@@ -5,6 +5,7 @@ import {
   dedupePosts,
   isWorthAnalyzing,
   MAX_KEYWORDS,
+  MAX_POST_AGE_DAYS,
   normalizeKeywords,
 } from "../../src/server/services/search";
 
@@ -58,5 +59,20 @@ describe("isWorthAnalyzing", () => {
     expect(isWorthAnalyzing(found("1", "congrats!!"))).toBe(false);
     expect(isWorthAnalyzing(found("1", "   "))).toBe(false);
     expect(isWorthAnalyzing(found("1"))).toBe(true);
+  });
+
+  it(`skips posts older than ${MAX_POST_AGE_DAYS} days but keeps undated ones`, () => {
+    const now = new Date("2026-11-26T12:00:00Z");
+    const postedDaysAgo = (days: number): FoundPost => {
+      const f = found("1");
+      return {
+        ...f,
+        post: { ...f.post, postedAt: new Date(now.getTime() - days * 86_400_000) },
+      };
+    };
+    expect(isWorthAnalyzing(postedDaysAgo(3), now)).toBe(true);
+    expect(isWorthAnalyzing(postedDaysAgo(MAX_POST_AGE_DAYS), now)).toBe(true);
+    expect(isWorthAnalyzing(postedDaysAgo(MAX_POST_AGE_DAYS + 1), now)).toBe(false);
+    expect(isWorthAnalyzing(found("1"), now)).toBe(true);
   });
 });

@@ -93,6 +93,68 @@ external_id) and only posts without an analysis are sent to Claude. Re-running a
 people out of 22 posts to 5 out of 19 for a first-home search. Among the
 rejections: a competing insurance agency and a flooring company ad.
 
+**UI: three pages, Server Actions for every change.**
+`/` searches (with suggested phrases per life event, since phrasing matters a
+lot), `/searches/[id]` shows progress while batches run and then the people to
+contact first, and `/review` lists drafts by status. Every change (start a
+search, analyze a batch, approve, reject, mark sent) is a Server Action that
+validates its input with Zod.
+
+**Next.js 16 Cache Components.** With `cacheComponents` on, a component that
+reads fresh database data must call `connection()` and sit inside `<Suspense>`.
+Otherwise Next.js may run the query at build time and freeze stale data into
+the page. Pages build as partial prerenders: a static shell plus streamed data.
+
+**Draft workflow in one place.** pending -> approved -> sent, pending ->
+rejected, approved/rejected -> pending. The rules live in `src/lib/draft-rules.ts`
+so the browser (which buttons to show) and the server (enforcement) share them.
+The update only applies if the draft is still in an allowed status, in one SQL
+statement, so two reviewers can't both act on the same draft. The AI's original
+text is never overwritten; edits go in `edited_body`.
+
+**Access password.** `APP_PASSWORD` protects the whole app: `proxy.ts` redirects
+to `/login`, which sets an httpOnly cookie holding an HMAC derived from the
+password (never the password itself). Every Server Action checks access too,
+because actions are plain POST requests that don't have to go through the page.
+A shared password is enough for a demo; real user accounts are a next step.
+
+**Only recent posts (60 days).** Testing showed a year-old "we got the keys"
+post scored 88 and got a draft: the AI saw the post date but not today's date,
+so it couldn't tell the post was old. Two fixes: posts older than 60 days are
+dropped in code before analysis (a deterministic rule that also saves AI calls),
+and the message now includes today's date so the AI can judge recency inside
+that window. The filter lives in `isWorthAnalyzing`, so it applies to every
+source. Sources that support it also get a `since` date (Bluesky does), so the
+25-post limit isn't spent on posts we'd throw away.
+
+**Timeouts on every outside call.** The Anthropic SDK waits up to 10 minutes
+by default and `fetch` waits forever, both far past the serverless limit. Claude
+calls now time out after 30s (2 retries with backoff), Bluesky calls after 10s.
+A stuck call fails that one post or keyword; the rest of the batch continues.
+
+**Failed analyses are recorded and capped.** A failed search was saved with
+its error, but a failed analysis only went to the logs, and a post that always
+failed was retried (and paid for) on every visit. Posts now have
+`analysis_attempts` and `last_analysis_error`. Each failure adds an attempt and
+saves the error; later batches retry automatically, and after 3 attempts the
+post is skipped and the reason is shown on its card. Every batch either
+analyzes a post or uses up an attempt, so the loop always ends. Tested by
+running a search with an invalid API key: 3 batches, then all 5 posts skipped
+with the 401 error saved.
+
+Known limits, accepted for now: two open tabs on the same search both run the
+analysis loop (the database stays correct, but the AI calls are paid twice);
+there is no per-user rate limit beyond the access password and the 5 keyword x
+25 post cap.
+
+**Exact phrases on Bluesky.** A "first home" search returned 23 posts and 0 to
+contact. The AI was right: Bluesky matches the words anywhere in a post, so the
+results were Thanksgiving posts and "home game" news. Multi-word keywords are
+now sent in quotes (`toSearchQuery`), which makes them exact phrases. Long
+sentences then find almost nothing ("our baby is here": 2 recent posts), so the
+suggestion chips use short, common phrasings that were checked against real
+counts ("got the keys": 97, "gave birth": 94).
+
 ## Where AI helped
 
 - Scaffolding the project, tooling and the Drizzle schema quickly.
@@ -115,6 +177,12 @@ rejections: a competing insurance agency and a flooring company ad.
   had already generated route types (like `LayoutProps`) into `.next/`. The
   first CI run on a fresh checkout caught it. Fixed by running `next typegen`
   before `tsc`.
+- **Recent searches always showed "0 to contact".** The AI-written query
+  counted with a correlated subquery using `${searches.id}`. With a single
+  table in FROM, Drizzle writes that as a bare `"id"`, which inside the
+  subquery resolved to `analyses.id`. The query ran without errors and returned 0. Typecheck and tests passed; only comparing the page against the database
+  caught it. Rewrote it as joins plus `GROUP BY`, where Drizzle adds the
+  table names.
 
 ## Ideas for later
 

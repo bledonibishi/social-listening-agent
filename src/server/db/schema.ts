@@ -107,6 +107,10 @@ export const posts = pgTable(
     // The original API response, kept for debugging and future re-processing.
     raw: jsonb("raw"),
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+    // Failed analysis attempts. After a few, the post is skipped instead of
+    // being retried forever; the last error is kept so the reason is visible.
+    analysisAttempts: integer("analysis_attempts").notNull().default(0),
+    lastAnalysisError: text("last_analysis_error"),
   },
   (t) => [
     unique("posts_platform_external_id_unique").on(t.platform, t.externalId),

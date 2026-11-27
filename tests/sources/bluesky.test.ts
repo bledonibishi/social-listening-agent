@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toNormalizedPost } from "../../src/server/sources/bluesky";
+import { toNormalizedPost, toSearchQuery } from "../../src/server/sources/bluesky";
 
 // Trimmed copy of a real post object from app.bsky.feed.searchPosts.
 const postView = {
@@ -52,5 +52,18 @@ describe("toNormalizedPost", () => {
     expect(toNormalizedPost({})).toBeNull();
     expect(toNormalizedPost({ ...postView, record: {} })).toBeNull();
     expect(toNormalizedPost(null)).toBeNull();
+  });
+});
+
+describe("toSearchQuery", () => {
+  it("quotes multi-word keywords so Bluesky matches the exact phrase", () => {
+    expect(toSearchQuery("first home")).toBe('"first home"');
+    expect(toSearchQuery("  got the keys ")).toBe('"got the keys"');
+  });
+
+  it("leaves single words, hashtags and already-quoted keywords alone", () => {
+    expect(toSearchQuery("homeowner")).toBe("homeowner");
+    expect(toSearchQuery("#newbaby")).toBe("#newbaby");
+    expect(toSearchQuery('"first home" keys')).toBe('"first home" keys');
   });
 });
