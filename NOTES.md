@@ -155,6 +155,16 @@ sentences then find almost nothing ("our baby is here": 2 recent posts), so the
 suggestion chips use short, common phrasings that were checked against real
 counts ("got the keys": 97, "gave birth": 94).
 
+**Sentry for errors, without personal data.** Errors used to go only to
+`console.error` (short-lived Vercel logs, no alerts). Sentry now gets uncaught
+errors (`onRequestError`, `global-error.tsx`, browser), plus the failures we
+catch and recover from: a failed Bluesky query and a failed analysis, tagged
+with the stage and IDs. SDK v11 collects a lot by default, including AI prompts
+and outputs, database query values, request bodies and local variables. All of
+those would contain post text or handles, so `src/lib/sentry-options.ts` turns
+them off, and Session Replay is not enabled. The project is in Sentry's EU
+region. Tracing samples 100% locally and 10% in production.
+
 ## Where AI helped
 
 - Scaffolding the project, tooling and the Drizzle schema quickly.

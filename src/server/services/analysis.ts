@@ -1,3 +1,5 @@
+import * as Sentry from "@sentry/nextjs";
+
 import { analyzePost } from "../ai/analyze";
 import { mapSettled } from "../lib/concurrency";
 import { saveAnalysis } from "../repositories/analyses";
@@ -51,6 +53,11 @@ export async function analyzeNextBatch(searchId: string): Promise<BatchResult> {
   await Promise.all(
     failures.map(({ post, reason }) => {
       console.error(`Analysis failed for post ${post.id}`, reason);
+      // IDs only: the post text stays in our database.
+      Sentry.captureException(reason, {
+        tags: { stage: "analysis", platform: post.platform },
+        extra: { postId: post.id, searchId, attempt: post.analysisAttempts + 1 },
+      });
       return recordAnalysisFailure(post.id, errorMessage(reason));
     }),
   );

@@ -23,6 +23,7 @@
     "@anthropic-ai/sdk": "^1.14.0",
     "@neon/config": "^1.14.8",
     "@neon/env": "^2.1.11",
+    "@sentry/nextjs": "^11.19.0",
     "@vercel/functions": "^3.11.4",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

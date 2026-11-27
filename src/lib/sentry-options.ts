@@ -1,0 +1,26 @@
+// Sentry options shared by the browser, server and edge setups.
+//
+// Posts contain personal data (Bluesky handles, what people wrote about their
+// lives), so Sentry gets errors and timings but not content: no AI prompts or
+// outputs, no database query values, no request bodies, no local variables,
+// no user identity. Events carry IDs (post, search) that point back to our own
+// database instead.
+
+const isDevelopment = process.env.NODE_ENV === "development";
+
+export const sentryOptions = {
+  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+  // Vercel sets NEXT_PUBLIC_VERCEL_ENV to production, preview or development.
+  environment: process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.NODE_ENV,
+  // Every trace locally so it can be checked; 10% in production to stay
+  // within the free quota.
+  tracesSampleRate: isDevelopment ? 1.0 : 0.1,
+  dataCollection: {
+    userInfo: false,
+    cookies: false,
+    httpBodies: [],
+    genAI: { inputs: false, outputs: false },
+    databaseQueryData: false,
+    stackFrameVariables: false,
+  },
+};
