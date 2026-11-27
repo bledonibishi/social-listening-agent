@@ -14,12 +14,13 @@ const post: NormalizedPost = {
 };
 
 describe("buildPostMessage", () => {
-  it("includes the platform, author, date and the post inside <post> tags", () => {
-    expect(buildPostMessage(post)).toBe(
+  it("includes the platform, author, post date, today's date and the post inside <post> tags", () => {
+    expect(buildPostMessage(post, new Date("2026-11-26T09:00:00Z"))).toBe(
       [
         "Platform: bluesky",
         "Author: Jane (@jane.bsky.social)",
         "Posted: 2026-11-20",
+        "Today: 2026-11-26",
         "",
         "<post>",
         "We closed on our first house!",

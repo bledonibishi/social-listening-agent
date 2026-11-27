@@ -23,6 +23,8 @@ export interface NormalizedPost {
 export interface SearchOptions {
   /** Maximum number of posts to return for this keyword. */
   limit: number;
+  /** Only return posts made after this time, if the platform supports it. */
+  since?: Date;
 }
 
 /**
