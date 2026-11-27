@@ -1,4 +1,4 @@
-import { allowedFrom, prepareEditedBody } from "@/lib/draft-rules";
+import { allowedFrom, prepareEditedBody, type SendChannel } from "@/lib/draft-rules";
 
 import { getDraft, updateDraftStatus } from "../repositories/review";
 
@@ -35,10 +35,11 @@ export async function rejectDraft(id: string): Promise<DraftResult> {
   return updated ? { ok: true } : { ok: false, error: STALE };
 }
 
-export async function markDraftSent(id: string): Promise<DraftResult> {
+export async function markDraftSent(id: string, via: SendChannel): Promise<DraftResult> {
   const updated = await updateDraftStatus(id, allowedFrom.markSent, {
     status: "sent",
     sentAt: new Date(),
+    sentVia: via,
   });
   return updated ? { ok: true } : { ok: false, error: STALE };
 }
