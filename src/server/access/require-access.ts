@@ -1,0 +1,14 @@
+import { cookies } from "next/headers";
+
+import { ACCESS_COOKIE, hasValidAccessCookie } from "./token";
+
+/**
+ * Call at the top of every Server Action. Actions are plain POST requests that
+ * anyone can send, so they must not rely on proxy.ts alone.
+ */
+export async function requireAccess(): Promise<void> {
+  const cookie = (await cookies()).get(ACCESS_COOKIE)?.value;
+  if (!hasValidAccessCookie(cookie)) {
+    throw new Error("Unauthorized");
+  }
+}
