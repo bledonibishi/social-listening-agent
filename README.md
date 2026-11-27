@@ -38,9 +38,17 @@ sends it themselves on the platform.
 src/
   app/                 pages and route handlers (UI layer)
   components/ui/       shadcn/ui components
+  components/         app components (search form, draft editor, ...)
+  lib/                code shared by browser and server (draft rules, labels)
+  proxy.ts            password gate
   server/              server-only code, never sent to the browser
-    db/                schema, connection pool, Drizzle client
+    actions/           Server Actions: the only entry points the browser calls
+    services/          business logic (search, batch analysis, draft workflow)
+    repositories/      all database queries
+    ai/                Claude prompt, output schema, analysis call
     sources/           one adapter per platform + shared interface
+    db/                schema, connection pool, Drizzle client
+    access/            password check helpers
 tests/                 unit tests
 scripts/               developer scripts
 drizzle/               SQL migrations
