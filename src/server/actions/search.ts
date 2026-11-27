@@ -1,5 +1,7 @@
 "use server";
 
+import * as Sentry from "@sentry/nextjs";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
@@ -26,9 +28,17 @@ export async function startSearchAction(
 
   let searchId: string;
   try {
-    ({ searchId } = await runSearch({ keywords, platforms: ["bluesky"] }));
+    ({ searchId } = await Sentry.withServerActionInstrumentation(
+      "startSearch",
+      // Links the browser and server traces. No form data or response is
+      // attached.
+      { headers: await headers() },
+      () => runSearch({ keywords, platforms: ["bluesky"] }),
+    ));
   } catch (error) {
     console.error("Search failed", error);
+    // Caught here to show a friendly message, so report it explicitly.
+    Sentry.captureException(error, { tags: { stage: "search" } });
     return { error: "The search failed. Please try again in a moment." };
   }
   // redirect() works by throwing, so it must stay outside the try/catch.
@@ -38,5 +48,10 @@ export async function startSearchAction(
 /** Analyzes the next batch of a search's posts. Called repeatedly by the progress UI. */
 export async function analyzeBatchAction(searchId: string): Promise<BatchResult> {
   await requireAccess();
-  return analyzeNextBatch(z.uuid().parse(searchId));
+  const id = z.uuid().parse(searchId);
+  return Sentry.withServerActionInstrumentation(
+    "analyzeBatch",
+    { headers: await headers() },
+    () => analyzeNextBatch(id),
+  );
 }

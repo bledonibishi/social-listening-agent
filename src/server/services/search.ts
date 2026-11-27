@@ -1,3 +1,5 @@
+import * as Sentry from "@sentry/nextjs";
+
 import { mapSettled } from "../lib/concurrency";
 import { saveFoundPosts, type FoundPost } from "../repositories/posts";
 import { completeSearch, createSearch } from "../repositories/searches";
@@ -56,6 +58,12 @@ export async function runSearch(input: {
       } else {
         failedQueries.push(`${platform}: ${keyword}`);
         console.error(`Search failed for ${platform} "${keyword}"`, result.reason);
+        // The keyword is what the user typed, not personal data, so it is
+        // useful context for a failing query.
+        Sentry.captureException(result.reason, {
+          tags: { stage: "search", platform },
+          extra: { searchId: search.id, keyword },
+        });
       }
     });
 
