@@ -155,6 +155,20 @@ sentences then find almost nothing ("our baby is here": 2 recent posts), so the
 suggestion chips use short, common phrasings that were checked against real
 counts ("got the keys": 97, "gave birth": 94).
 
+**Public reply by default, private message as an option.** After approving,
+the reviewer picks "Public reply" (opens the post) or "Private message" (opens
+the author's profile, where Bluesky shows the Message button; there is no link
+that opens a DM directly). "Mark as sent" records the channel in
+`drafts.sent_via`, so the queue shows "Sent as reply" or "Sent as DM". The app
+still never sends anything: Bluesky's chat API could send DMs, but automatic
+sending would break the rule that a person reviews and sends every message.
+A DM only works if the author accepts messages from people they don't follow,
+and the UI says so.
+Testing showed it was easy to click "Mark as sent" without having sent
+anything, and "sent" is final. The card now spells out the three steps (copy,
+send on Bluesky yourself, mark as sent) and asks for confirmation before
+recording it.
+
 **Sentry for errors, without personal data.** Errors used to go only to
 `console.error` (short-lived Vercel logs, no alerts). Sentry now gets uncaught
 errors (`onRequestError`, `global-error.tsx`, browser), plus the failures we

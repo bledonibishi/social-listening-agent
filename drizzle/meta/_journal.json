@@ -15,6 +15,13 @@
       "when": 1795737889768,
       "tag": "0001_analysis_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795740721980,
+      "tag": "0002_send_channel",
+      "breakpoints": true
     }
   ]
 }

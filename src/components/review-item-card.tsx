@@ -16,6 +16,8 @@ const statusLabels = {
   sent: "Sent",
 } as const;
 
+const sentViaLabels = { reply: "Sent as reply", dm: "Sent as DM" } as const;
+
 /** One post with the AI's analysis and, if there is one, its draft reply. */
 export function ReviewItemCard({ item }: { item: ReviewItem }) {
   const { post, author, analysis, draft } = item;
@@ -60,7 +62,13 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
               >
                 {sensitivityLabels[analysis.sensitivity]}
               </Badge>
-              {draft && <Badge>{statusLabels[draft.status]}</Badge>}
+              {draft && (
+                <Badge>
+                  {draft.status === "sent" && draft.sentVia
+                    ? sentViaLabels[draft.sentVia]
+                    : statusLabels[draft.status]}
+                </Badge>
+              )}
             </div>
             <p className="text-muted-foreground text-xs">{analysis.reasoning}</p>
             {flagged && (
@@ -79,7 +87,13 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
           <p className="text-muted-foreground text-xs">Waiting for analysis…</p>
         )}
 
-        {draft && <DraftEditor draft={draft} postUrl={post.url} />}
+        {draft && (
+          <DraftEditor
+            draft={draft}
+            postUrl={post.url}
+            profileUrl={author.profileUrl ?? post.url}
+          />
+        )}
       </CardContent>
     </Card>
   );

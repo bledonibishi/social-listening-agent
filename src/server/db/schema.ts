@@ -55,6 +55,9 @@ export const draftStatusEnum = pgEnum("draft_status", [
   "rejected",
   "sent",
 ]);
+// How the reviewer sent an approved message: a public reply under the post, or
+// a private message (DM) to the author.
+export const sendChannelEnum = pgEnum("send_channel", ["reply", "dm"]);
 
 // ---------------------------------------------------------------------------
 // Tables
@@ -175,6 +178,7 @@ export const drafts = pgTable(
     status: draftStatusEnum("status").notNull().default("pending"),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     sentAt: timestamp("sent_at", { withTimezone: true }),
+    sentVia: sendChannelEnum("sent_via"),
     createdAt: createdAt(),
   },
   (t) => [

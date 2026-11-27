@@ -26,7 +26,7 @@ export interface ReviewItem {
   > | null;
   draft: Pick<
     typeof drafts.$inferSelect,
-    "id" | "body" | "editedBody" | "status" | "reviewedAt" | "sentAt"
+    "id" | "body" | "editedBody" | "status" | "reviewedAt" | "sentAt" | "sentVia"
   > | null;
 }
 
@@ -59,6 +59,7 @@ const reviewColumns = {
     status: drafts.status,
     reviewedAt: drafts.reviewedAt,
     sentAt: drafts.sentAt,
+    sentVia: drafts.sentVia,
   },
 };
 
@@ -112,7 +113,10 @@ export async function updateDraftStatus(
   id: string,
   from: DraftStatus[],
   set: Partial<
-    Pick<typeof drafts.$inferInsert, "status" | "editedBody" | "reviewedAt" | "sentAt">
+    Pick<
+      typeof drafts.$inferInsert,
+      "status" | "editedBody" | "reviewedAt" | "sentAt" | "sentVia"
+    >
   >,
 ): Promise<boolean> {
   const updated = await getDb()

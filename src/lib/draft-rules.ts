@@ -1,8 +1,11 @@
 // Draft review rules shared by the server (enforcement) and the browser (which
 // buttons to show, character counter). No server imports allowed here.
-import type { draftStatusEnum } from "@/server/db/schema";
+import type { draftStatusEnum, sendChannelEnum } from "@/server/db/schema";
 
 export type DraftStatus = (typeof draftStatusEnum.enumValues)[number];
+export type SendChannel = (typeof sendChannelEnum.enumValues)[number];
+
+export const SEND_CHANNELS = ["reply", "dm"] as const satisfies readonly SendChannel[];
 
 // Bluesky's limit for a post or reply.
 export const MAX_MESSAGE_LENGTH = 300;
