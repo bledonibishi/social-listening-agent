@@ -11,11 +11,12 @@ import {
   markDraftSent,
   rejectDraft,
   reopenDraft,
+  requestCondolence,
   type DraftResult,
 } from "../services/drafts";
 
 // Server actions can be called with any input, so validate the id first.
-const draftId = z.uuid();
+const uuid = z.uuid();
 const sendChannel = z.enum(SEND_CHANNELS);
 
 async function run(action: () => Promise<DraftResult>): Promise<DraftResult> {
@@ -27,17 +28,22 @@ async function run(action: () => Promise<DraftResult>): Promise<DraftResult> {
 }
 
 export async function approveDraftAction(id: string, text: string): Promise<DraftResult> {
-  return run(() => approveDraft(draftId.parse(id), String(text)));
+  return run(() => approveDraft(uuid.parse(id), String(text)));
 }
 
 export async function rejectDraftAction(id: string): Promise<DraftResult> {
-  return run(() => rejectDraft(draftId.parse(id)));
+  return run(() => rejectDraft(uuid.parse(id)));
 }
 
 export async function markDraftSentAction(id: string, via: string): Promise<DraftResult> {
-  return run(() => markDraftSent(draftId.parse(id), sendChannel.parse(via)));
+  return run(() => markDraftSent(uuid.parse(id), sendChannel.parse(via)));
 }
 
 export async function reopenDraftAction(id: string): Promise<DraftResult> {
-  return run(() => reopenDraft(draftId.parse(id)));
+  return run(() => reopenDraft(uuid.parse(id)));
+}
+
+/** Grief posts only: asks the AI for a sympathy-only message to review. */
+export async function requestCondolenceAction(postId: string): Promise<DraftResult> {
+  return run(() => requestCondolence(uuid.parse(postId)));
 }
