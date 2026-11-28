@@ -5,15 +5,26 @@ import { z } from "zod";
 
 import { AnalysisProgress } from "@/components/analysis-progress";
 import { ReviewItemCard } from "@/components/review-item-card";
-import { formatDate } from "@/lib/labels";
-import { countAnalysisProgress } from "@/server/repositories/posts";
+import { CardSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { formatDate, formatUsd } from "@/lib/labels";
+import { estimateCostUsd } from "@/server/ai/cost";
+import { countAnalysisProgress, getAnalysisUsage } from "@/server/repositories/posts";
 import { MAX_ANALYSIS_ATTEMPTS } from "@/server/services/analysis";
 import { getSearchResults } from "@/server/repositories/review";
 import { getSearch } from "@/server/repositories/searches";
 
 export default function SearchPage({ params }: PageProps<"/searches/[id]">) {
   return (
-    <Suspense fallback={<p className="text-muted-foreground text-sm">Loading search…</p>}>
+    <Suspense
+      fallback={
+        <div className="space-y-4">
+          <Skeleton className="h-8 w-2/3" />
+          <Skeleton className="h-4 w-1/3" />
+          <CardSkeleton />
+          <CardSkeleton />
+        </div>
+      }
+    >
       <SearchView params={params} />
     </Suspense>
   );
@@ -27,10 +38,18 @@ async function SearchView({ params }: { params: Promise<{ id: string }> }) {
   const search = await getSearch(id);
   if (!search) notFound();
 
-  const [progress, items] = await Promise.all([
+  const [progress, items, usage] = await Promise.all([
     countAnalysisProgress(id, MAX_ANALYSIS_ATTEMPTS),
     getSearchResults(id),
+    getAnalysisUsage(id),
   ]);
+  // Estimated AI cost of this search's analyses. Rows saved before token
+  // tracking, or from a model without a known price, aren't counted.
+  const tracked = usage.reduce((n, row) => n + row.tracked, 0);
+  const costUsd = usage.reduce(
+    (sum, row) => sum + (estimateCostUsd(row, row.model) ?? 0),
+    0,
+  );
   const remaining = progress.total - progress.analyzed - progress.gaveUp;
   const toContact = items.filter((item) => item.draft);
   const others = items.filter((item) => !item.draft);
@@ -44,9 +63,15 @@ async function SearchView({ params }: { params: Promise<{ id: string }> }) {
         <p className="text-muted-foreground text-sm">
           {formatDate(search.createdAt)} · {items.length}{" "}
           {items.length === 1 ? "post" : "posts"} found · {toContact.length} to contact
+          {tracked > 0 && <> · AI cost ≈ {formatUsd(costUsd)}</>}
         </p>
         {search.status === "failed" && (
           <p className="text-destructive text-sm">This search failed: {search.error}</p>
+        )}
+        {search.status === "completed" && search.error && (
+          <p className="text-sm text-amber-700 dark:text-amber-400">
+            Results may be incomplete. {search.error}. Try them again later.
+          </p>
         )}
       </section>
 
