@@ -4,26 +4,31 @@ import { Suspense } from "react";
 
 import { SearchForm } from "@/components/search-form";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate } from "@/lib/labels";
 import { listRecentSearches } from "@/server/repositories/searches";
 
 export default function Home() {
   return (
     <>
-      <section className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Find people to talk to</h1>
-        <p className="text-muted-foreground text-sm">
-          Search public posts for life events like a new baby, a first home or a new
-          business. AI picks out real personal moments and suggests a genuine reply. A
-          person reviews every message and sends it themselves.
-        </p>
+      <section className="space-y-4">
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Who is sharing a big life moment?
+        </h1>
+        <SearchForm />
       </section>
-
-      <SearchForm />
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Recent searches</h2>
-        <Suspense fallback={<p className="text-muted-foreground text-sm">Loading…</p>}>
+        <Suspense
+          fallback={
+            <div className="space-y-2">
+              <Skeleton className="h-9" />
+              <Skeleton className="h-11" />
+              <Skeleton className="h-11" />
+            </div>
+          }
+        >
           <RecentSearches />
         </Suspense>
       </section>
@@ -41,22 +46,45 @@ async function RecentSearches() {
   }
 
   return (
-    <ul className="divide-y rounded-lg border">
-      {searches.map((search) => (
-        <li key={search.id}>
-          <Link
-            href={`/searches/${search.id}`}
-            className="hover:bg-muted/50 flex flex-wrap items-center gap-2 px-4 py-3 text-sm"
-          >
-            <span className="font-medium">{search.keywords.join(", ")}</span>
-            {search.status === "failed" && <Badge variant="destructive">Failed</Badge>}
-            <span className="text-muted-foreground ml-auto text-xs">
-              {search.postCount} {search.postCount === 1 ? "post" : "posts"} ·{" "}
-              {search.contactCount} to contact · {formatDate(search.createdAt)}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <div className="overflow-hidden rounded-lg border text-sm">
+      <div className="bg-muted/50 text-muted-foreground grid grid-cols-[1fr_4rem_5.5rem_6rem] gap-3 px-4 py-2 text-xs font-medium">
+        <span>Search</span>
+        <span className="text-right">Posts</span>
+        <span className="text-right">To contact</span>
+        <span className="text-right">Date</span>
+      </div>
+      <ul className="divide-y border-t">
+        {searches.map((search) => (
+          <li key={search.id}>
+            <Link
+              href={`/searches/${search.id}`}
+              className="hover:bg-muted/50 grid grid-cols-[1fr_4rem_5.5rem_6rem] items-center gap-3 px-4 py-3"
+            >
+              <span className="flex items-center gap-2 truncate font-medium">
+                {search.keywords.join(", ")}
+                {search.status === "failed" && (
+                  <Badge variant="destructive">Failed</Badge>
+                )}
+              </span>
+              <span className="text-muted-foreground text-right tabular-nums">
+                {search.postCount}
+              </span>
+              <span className="text-right">
+                {search.contactCount > 0 ? (
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 tabular-nums dark:bg-amber-950 dark:text-amber-200">
+                    {search.contactCount}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground tabular-nums">0</span>
+                )}
+              </span>
+              <span className="text-muted-foreground text-right text-xs">
+                {formatDate(search.createdAt)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

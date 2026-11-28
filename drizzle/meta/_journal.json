@@ -22,6 +22,20 @@
       "when": 1795740721980,
       "tag": "0002_send_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795830073690,
+      "tag": "0003_drafts_post_unique",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795831829601,
+      "tag": "0004_analysis_tokens",
+      "breakpoints": true
     }
   ]
 }

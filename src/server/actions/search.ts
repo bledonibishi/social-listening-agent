@@ -7,7 +7,7 @@ import { z } from "zod";
 
 import { requireAccess } from "../access/require-access";
 import { analyzeNextBatch, type BatchResult } from "../services/analysis";
-import { runSearch } from "../services/search";
+import { checkSearchQuota, runSearch } from "../services/search";
 
 export type StartSearchState = { error: string | null };
 
@@ -25,6 +25,8 @@ export async function startSearchAction(
   if (keywords.length === 0) {
     return { error: "Enter at least one keyword or hashtag." };
   }
+  const overQuota = await checkSearchQuota();
+  if (overQuota) return { error: overQuota };
 
   let searchId: string;
   try {

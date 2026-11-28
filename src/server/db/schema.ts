@@ -155,6 +155,12 @@ export const analyses = pgTable(
     shouldContact: boolean("should_contact").notNull(),
     reasoning: text("reasoning").notNull(),
     model: text("model").notNull(),
+    // Token usage of the AI call, to know what analysis costs. Null for rows
+    // saved before this was tracked.
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    cacheWriteTokens: integer("cache_write_tokens"),
+    cacheReadTokens: integer("cache_read_tokens"),
     createdAt: createdAt(),
   },
   (t) => [check("analyses_relevance_range", sql`${t.relevance} between 0 and 100`)],
@@ -182,7 +188,8 @@ export const drafts = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    index("drafts_post_id_idx").on(t.postId),
+    // One message per post: a double click or two reviewers can't create two.
+    unique("drafts_post_id_unique").on(t.postId),
     index("drafts_status_idx").on(t.status),
   ],
 );

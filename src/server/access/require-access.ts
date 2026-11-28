@@ -12,3 +12,9 @@ export async function requireAccess(): Promise<void> {
     throw new Error("Unauthorized");
   }
 }
+
+/** For UI that should only render for someone who is logged in. */
+export async function hasAccess(): Promise<boolean> {
+  const cookie = (await cookies()).get(ACCESS_COOKIE)?.value;
+  return hasValidAccessCookie(cookie);
+}

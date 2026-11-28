@@ -1,13 +1,27 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { LoaderCircle } from "lucide-react";
+import { useState, useTransition, type ReactNode } from "react";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import {
   canApply,
+  draftWarnings,
   MAX_MESSAGE_LENGTH,
+  type DraftAction,
   type DraftStatus,
+  messageToSend,
   type SendChannel,
 } from "@/lib/draft-rules";
 import {
@@ -53,38 +67,66 @@ export function DraftEditor({ draft, postUrl, profileUrl }: DraftEditorProps) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [channel, setChannel] = useState<SendChannel>("reply");
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  // Which action is running, so only that button shows a spinner.
+  const [busy, setBusy] = useState<DraftAction | null>(null);
+  // Stays true until the server action finishes and the page has re-rendered
+  // with the new status.
   const [pending, startTransition] = useTransition();
 
   const editable = draft.status === "pending";
-  const tooLong = text.trim().length > MAX_MESSAGE_LENGTH;
+  // Local edits only matter while reviewing. After that, show what was saved,
+  // even if this tab still holds edits from before another reviewer acted.
+  const shown = editable ? text : messageToSend(draft);
+  const tooLong = shown.trim().length > MAX_MESSAGE_LENGTH;
+  const warnings = draftWarnings(shown);
+  const loading = (action: DraftAction) => pending && busy === action;
 
-  function run(action: () => Promise<DraftResult>) {
+  function run(
+    action: DraftAction,
+    call: () => Promise<DraftResult>,
+    onSuccess?: () => void,
+  ) {
     setError(null);
+    setBusy(action);
     startTransition(async () => {
-      const result = await action();
-      if (!result.ok) setError(result.error);
+      try {
+        const result = await call();
+        if (result.ok) onSuccess?.();
+        else setError(result.error);
+      } catch {
+        // Network failure or an expired login: show it here instead of
+        // replacing the page with an error screen.
+        setError("Couldn't save. Check your connection, refresh the page and try again.");
+      }
     });
   }
 
   // "Sent" is final and only true if the reviewer really sent it on Bluesky,
-  // so ask before recording it.
-  function markSent() {
-    const confirmed = window.confirm(
-      `Did you send this message on Bluesky as ${channels[channel].sentAs}?\n\nThis can't be undone.`,
+  // so the modal asks first and stays open until the save has worked.
+  function confirmSent() {
+    run(
+      "markSent",
+      () => markDraftSentAction(draft.id, channel),
+      () => setConfirmOpen(false),
     );
-    if (confirmed) run(() => markDraftSentAction(draft.id, channel));
   }
 
   async function copy() {
-    await navigator.clipboard.writeText(text.trim());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(shown.trim());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // The browser can block clipboard access.
+      setError("Couldn't copy automatically. Select the text and copy it yourself.");
+    }
   }
 
   return (
     <div className="space-y-2">
       <Textarea
-        value={text}
+        value={shown}
         onChange={(e) => setText(e.target.value)}
         readOnly={!editable}
         disabled={pending}
@@ -115,7 +157,7 @@ export function DraftEditor({ draft, postUrl, profileUrl }: DraftEditorProps) {
         <span
           className={`mr-auto text-xs ${tooLong ? "text-destructive" : "text-muted-foreground"}`}
         >
-          {text.trim().length} / {MAX_MESSAGE_LENGTH}
+          {shown.trim().length} / {MAX_MESSAGE_LENGTH}
           {draft.editedBody && !editable && " · edited by reviewer"}
         </span>
 
@@ -123,9 +165,11 @@ export function DraftEditor({ draft, postUrl, profileUrl }: DraftEditorProps) {
           <Button
             size="sm"
             disabled={pending || tooLong}
-            onClick={() => run(() => approveDraftAction(draft.id, text))}
+            onClick={() => run("approve", () => approveDraftAction(draft.id, text))}
           >
-            Approve
+            <Busy loading={loading("approve")} label="Approving…">
+              Approve
+            </Busy>
           </Button>
         )}
         {canApply("reject", draft.status) && (
@@ -133,9 +177,11 @@ export function DraftEditor({ draft, postUrl, profileUrl }: DraftEditorProps) {
             size="sm"
             variant="outline"
             disabled={pending}
-            onClick={() => run(() => rejectDraftAction(draft.id))}
+            onClick={() => run("reject", () => rejectDraftAction(draft.id))}
           >
-            Reject
+            <Busy loading={loading("reject")} label="Saving…">
+              Don&apos;t contact
+            </Busy>
           </Button>
         )}
         {draft.status === "approved" && (
@@ -152,7 +198,7 @@ export function DraftEditor({ draft, postUrl, profileUrl }: DraftEditorProps) {
                 {channels[channel].open}
               </a>
             </Button>
-            <Button size="sm" disabled={pending} onClick={markSent}>
+            <Button size="sm" disabled={pending} onClick={() => setConfirmOpen(true)}>
               Mark as sent
             </Button>
           </>
@@ -162,9 +208,11 @@ export function DraftEditor({ draft, postUrl, profileUrl }: DraftEditorProps) {
             size="sm"
             variant="ghost"
             disabled={pending}
-            onClick={() => run(() => reopenDraftAction(draft.id))}
+            onClick={() => run("reopen", () => reopenDraftAction(draft.id))}
           >
-            Back to pending
+            <Busy loading={loading("reopen")} label="Moving back…">
+              Back to pending
+            </Busy>
           </Button>
         )}
       </div>
@@ -174,7 +222,74 @@ export function DraftEditor({ draft, postUrl, profileUrl }: DraftEditorProps) {
           send it there yourself. 3. Come back and mark it as sent.
         </p>
       )}
-      {error && <p className="text-destructive text-sm">{error}</p>}
+      {warnings.length > 0 && draft.status !== "sent" && (
+        <p className="text-xs text-amber-700 dark:text-amber-400">
+          Check before sending: {warnings.join(" · ")}
+        </p>
+      )}
+      {error && !confirmOpen && <p className="text-destructive text-sm">{error}</p>}
+
+      <AlertDialog
+        open={confirmOpen}
+        // Don't let Escape or a click outside close it mid-save.
+        onOpenChange={(open) => {
+          if (!pending) {
+            setConfirmOpen(open);
+            setError(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mark this message as sent?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Only confirm if you have already sent it on Bluesky as{" "}
+              <span className="text-foreground font-medium">
+                {channels[channel].sentAs}
+              </span>
+              . The app doesn&apos;t send anything, and this can&apos;t be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <blockquote className="bg-muted text-muted-foreground line-clamp-4 rounded-md p-3 text-sm whitespace-pre-line">
+            {shown.trim()}
+          </blockquote>
+          {error && <p className="text-destructive text-sm">{error}</p>}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>Not yet</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={pending}
+              onClick={(e) => {
+                // Keep the modal open until the save finishes.
+                e.preventDefault();
+                confirmSent();
+              }}
+            >
+              <Busy loading={loading("markSent")} label="Saving…">
+                Yes, I sent it
+              </Busy>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+  );
+}
+
+/** A button label that turns into a spinner and a short status while loading. */
+function Busy({
+  loading,
+  label,
+  children,
+}: {
+  loading: boolean;
+  label: string;
+  children: ReactNode;
+}) {
+  if (!loading) return children;
+  return (
+    <>
+      <LoaderCircle className="animate-spin" aria-hidden />
+      {label}
+    </>
   );
 }

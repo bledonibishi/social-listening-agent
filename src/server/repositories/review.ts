@@ -131,3 +131,34 @@ export async function getDraft(id: string) {
   const [draft] = await getDb().select().from(drafts).where(eq(drafts.id, id));
   return draft;
 }
+
+/** A post with what the condolence flow needs to check before drafting. */
+export async function getPostForCondolence(postId: string) {
+  const [row] = await getDb()
+    .select({
+      post: posts,
+      author: {
+        handle: authors.handle,
+        displayName: authors.displayName,
+        profileUrl: authors.profileUrl,
+      },
+      lifeEvent: analyses.lifeEvent,
+      draftId: drafts.id,
+    })
+    .from(posts)
+    .innerJoin(authors, eq(authors.id, posts.authorId))
+    .leftJoin(analyses, eq(analyses.postId, posts.id))
+    .leftJoin(drafts, eq(drafts.postId, posts.id))
+    .where(eq(posts.id, postId));
+  return row;
+}
+
+/** Adds a draft unless the post already has one. Returns whether it was added. */
+export async function insertDraftIfNone(postId: string, body: string): Promise<boolean> {
+  const inserted = await getDb()
+    .insert(drafts)
+    .values({ postId, body })
+    .onConflictDoNothing({ target: drafts.postId })
+    .returning({ id: drafts.id });
+  return inserted.length > 0;
+}

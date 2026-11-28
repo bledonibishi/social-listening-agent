@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { Button } from "@/components/ui/button";
 
 import { analyzeBatchAction } from "@/server/actions/search";
 
@@ -29,32 +31,34 @@ export function AnalysisProgress({
   // React runs effects twice in development; make sure only one loop runs.
   const started = useRef(false);
 
+  const run = useCallback(async () => {
+    setError(null);
+    try {
+      for (;;) {
+        const batch = await analyzeBatchAction(searchId);
+        setProgress({
+          total: batch.total,
+          remaining: batch.remaining,
+          failed: batch.failed,
+        });
+        router.refresh();
+        // Failed posts are retried by later batches until they run out of
+        // attempts, so `remaining` always reaches 0. The second check is a
+        // safety net: stop if a batch found nothing to do.
+        if (batch.remaining === 0 || batch.analyzed + batch.failed === 0) break;
+      }
+    } catch (e) {
+      console.error(e);
+      // Progress is saved per post, so trying again continues where it stopped.
+      setError("Analysis stopped because of an error.");
+    }
+  }, [searchId, router]);
+
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-
-    async function run() {
-      try {
-        for (;;) {
-          const batch = await analyzeBatchAction(searchId);
-          setProgress({
-            total: batch.total,
-            remaining: batch.remaining,
-            failed: batch.failed,
-          });
-          router.refresh();
-          // Failed posts are retried by later batches until they run out of
-          // attempts, so `remaining` always reaches 0. The second check is a
-          // safety net: stop if a batch found nothing to do.
-          if (batch.remaining === 0 || batch.analyzed + batch.failed === 0) break;
-        }
-      } catch (e) {
-        console.error(e);
-        setError("Analysis stopped because of an error. Reload the page to continue.");
-      }
-    }
     run();
-  }, [searchId, router]);
+  }, [run]);
 
   const done = progress.total - progress.remaining;
   const percent = progress.total ? Math.round((done / progress.total) * 100) : 100;
@@ -81,7 +85,14 @@ export function AnalysisProgress({
           automatically.
         </p>
       )}
-      {error && <p className="text-destructive text-sm">{error}</p>}
+      {error && (
+        <div className="flex items-center gap-3">
+          <p className="text-destructive text-sm">{error}</p>
+          <Button size="sm" variant="outline" onClick={run}>
+            Try again
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

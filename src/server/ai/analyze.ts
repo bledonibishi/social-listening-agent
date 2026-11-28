@@ -1,8 +1,11 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { ParsedBetaMessage } from "@anthropic-ai/sdk/lib/beta-parser";
 
+import * as Sentry from "@sentry/nextjs";
+
 import type { NormalizedPost } from "../sources/types";
+import { getClient } from "./client";
+import { toTokenUsage, type ApiUsage, type TokenUsage } from "./cost";
 import { buildPostMessage, SYSTEM_PROMPT } from "./prompts";
 import { postAnalysisSchema, type PostAnalysisOutput } from "./schema";
 
@@ -18,35 +21,62 @@ export interface PostAnalysis {
   draftReply: string | null;
   /** The model that actually produced the answer (may be a fallback model). */
   model: string;
+  usage: TokenUsage;
 }
 
 /** Thrown when Claude declines to analyze a post (stop_reason "refusal"). */
 export class AnalysisRefusedError extends Error {}
 
-let client: Anthropic | undefined;
-
-function getClient(): Anthropic {
-  // Reads ANTHROPIC_API_KEY from the environment. A call normally takes a few
-  // seconds; the SDK's default timeout is 10 minutes, far past the serverless
-  // limit. 30s with 2 retries (with backoff, for 429/5xx/timeouts) bounds the
-  // worst case for one post to about 1.5 minutes.
-  client ??= new Anthropic({ timeout: 30_000, maxRetries: 2 });
-  return client;
+/**
+ * Asks Claude to classify one post and draft a reply. `model` exists for the
+ * eval, to compare models on the same posts; the app always uses the default.
+ */
+export async function analyzePost(
+  post: NormalizedPost,
+  model: string = ANALYSIS_MODEL,
+): Promise<PostAnalysis> {
+  // A span per call with the standard gen_ai attributes, so Sentry's AI view
+  // shows latency, tokens and model. Never the post text (privacy).
+  return Sentry.startSpan(
+    {
+      op: "gen_ai.chat",
+      name: `chat ${model}`,
+      attributes: {
+        "gen_ai.system": "anthropic",
+        "gen_ai.request.model": model,
+      },
+    },
+    async (span) => {
+      const analysis = await callClaude(post, model);
+      span.setAttributes({
+        "gen_ai.response.model": analysis.model,
+        "gen_ai.usage.input_tokens":
+          analysis.usage.inputTokens +
+          analysis.usage.cacheWriteTokens +
+          analysis.usage.cacheReadTokens,
+        "gen_ai.usage.input_tokens.cached": analysis.usage.cacheReadTokens,
+        "gen_ai.usage.output_tokens": analysis.usage.outputTokens,
+      });
+      return analysis;
+    },
+  );
 }
 
-/** Asks Claude to classify one post and draft a reply. */
-export async function analyzePost(post: NormalizedPost): Promise<PostAnalysis> {
+async function callClaude(post: NormalizedPost, model: string): Promise<PostAnalysis> {
   const response = await getClient().beta.messages.parse({
-    model: ANALYSIS_MODEL,
+    model,
     max_tokens: 16000,
     // Classifying one short post doesn't need deep reasoning; low effort keeps
     // each call fast and cheap.
     output_config: { effort: "low", format: betaZodOutputFormat(postAnalysisSchema) },
     // If the model declines a request, the API retries it on a fallback model
-    // in the same call instead of failing.
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    system: SYSTEM_PROMPT,
+    // in the same call instead of failing. Haiku has no server-side fallback.
+    ...(model.startsWith("claude-haiku")
+      ? {}
+      : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
+    // The system prompt is the same for every post, so it's cached: later calls
+    // within 5 minutes read it at a fraction of the input price.
+    system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
     messages: [{ role: "user", content: buildPostMessage(post) }],
   });
 
@@ -58,7 +88,7 @@ export function toPostAnalysis(
   response: Pick<
     ParsedBetaMessage<PostAnalysisOutput>,
     "stop_reason" | "parsed_output" | "model"
-  >,
+  > & { usage: ApiUsage },
 ): PostAnalysis {
   if (response.stop_reason === "refusal") {
     throw new AnalysisRefusedError("Claude declined to analyze this post");
@@ -88,5 +118,6 @@ export function toPostAnalysis(
     reasoning: output.reasoning,
     draftReply: draft,
     model: response.model,
+    usage: toTokenUsage(response.usage),
   };
 }

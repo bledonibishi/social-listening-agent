@@ -22,6 +22,12 @@ function response(
     stop_reason: "end_turn" as const,
     parsed_output: output,
     model: "claude-opus-5-5",
+    usage: {
+      input_tokens: 120,
+      output_tokens: 80,
+      cache_creation_input_tokens: 0,
+      cache_read_input_tokens: 700,
+    },
     ...overrides,
   };
 }
@@ -36,6 +42,12 @@ describe("toPostAnalysis", () => {
       reasoning: "First-person announcement of a first home.",
       draftReply: "Congrats on the keys! What room are you doing first?",
       model: "claude-opus-5-5",
+      usage: {
+        inputTokens: 120,
+        outputTokens: 80,
+        cacheWriteTokens: 0,
+        cacheReadTokens: 700,
+      },
     });
   });
 

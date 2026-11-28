@@ -2,11 +2,18 @@ import * as Sentry from "@sentry/nextjs";
 
 import { mapSettled } from "../lib/concurrency";
 import { saveFoundPosts, type FoundPost } from "../repositories/posts";
-import { completeSearch, createSearch } from "../repositories/searches";
+import {
+  completeSearch,
+  countSearchesSince,
+  createSearch,
+} from "../repositories/searches";
 import { getSource, type Platform } from "../sources";
 
 export const MAX_KEYWORDS = 5;
 export const POSTS_PER_KEYWORD = 25;
+// Each search can mean up to 125 AI calls. A cap across the whole app keeps a
+// leaked password or a stuck script from running up the bill.
+export const MAX_SEARCHES_PER_HOUR = 20;
 // Shorter posts rarely say enough to tell a real life event; skipping them
 // saves AI calls.
 const MIN_TEXT_LENGTH = 20;
@@ -73,14 +80,18 @@ export async function runSearch(input: {
 
     const unique = dedupePosts(found).filter((f) => isWorthAnalyzing(f));
     await saveFoundPosts(search.id, unique);
-    await completeSearch(search.id);
+    await completeSearch(search.id, {
+      warning:
+        failedQueries.length > 0
+          ? `Some keywords couldn't be searched: ${failedQueries.join(", ")}`
+          : undefined,
+    });
 
     return { searchId: search.id, postCount: unique.length, failedQueries };
   } catch (error) {
-    await completeSearch(
-      search.id,
-      error instanceof Error ? error.message : String(error),
-    );
+    await completeSearch(search.id, {
+      failed: error instanceof Error ? error.message : String(error),
+    });
     throw error;
   }
 }
@@ -124,4 +135,13 @@ export function isWorthAnalyzing({ post }: FoundPost, now = new Date()): boolean
     return false;
   }
   return true;
+}
+
+/** Null if another search may start now, otherwise a message for the user. */
+export async function checkSearchQuota(now = new Date()): Promise<string | null> {
+  const hourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+  const recent = await countSearchesSince(hourAgo);
+  return recent >= MAX_SEARCHES_PER_HOUR
+    ? `The limit of ${MAX_SEARCHES_PER_HOUR} searches per hour is reached. Open an earlier search or try again later.`
+    : null;
 }

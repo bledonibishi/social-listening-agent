@@ -1,5 +1,6 @@
 "use client";
 
+import { LoaderCircle } from "lucide-react";
 import { useActionState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ export function LoginForm({ next }: { next: string }) {
       </div>
       {state.error && <p className="text-destructive text-sm">{state.error}</p>}
       <Button type="submit" disabled={pending} className="w-full">
+        {pending && <LoaderCircle className="animate-spin" aria-hidden />}
         {pending ? "Checking…" : "Continue"}
       </Button>
     </form>
