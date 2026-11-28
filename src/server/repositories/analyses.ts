@@ -21,6 +21,7 @@ export async function saveAnalysis(
         shouldContact: analysis.shouldContact,
         reasoning: analysis.reasoning,
         model: analysis.model,
+        ...analysis.usage,
       })
       .onConflictDoNothing({ target: analyses.postId })
       .returning({ id: analyses.id });

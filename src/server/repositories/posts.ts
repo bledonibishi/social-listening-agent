@@ -161,3 +161,20 @@ export async function recordAnalysisFailure(
     })
     .where(eq(posts.id, postId));
 }
+
+/** Token usage of a search's analyses, per model, to estimate what it cost. */
+export async function getAnalysisUsage(searchId: string) {
+  return getDb()
+    .select({
+      model: analyses.model,
+      inputTokens: sql<number>`coalesce(sum(${analyses.inputTokens}), 0)::int`,
+      outputTokens: sql<number>`coalesce(sum(${analyses.outputTokens}), 0)::int`,
+      cacheWriteTokens: sql<number>`coalesce(sum(${analyses.cacheWriteTokens}), 0)::int`,
+      cacheReadTokens: sql<number>`coalesce(sum(${analyses.cacheReadTokens}), 0)::int`,
+      tracked: sql<number>`count(${analyses.inputTokens})::int`,
+    })
+    .from(searchResults)
+    .innerJoin(analyses, eq(analyses.postId, searchResults.postId))
+    .where(eq(searchResults.searchId, searchId))
+    .groupBy(analyses.model);
+}

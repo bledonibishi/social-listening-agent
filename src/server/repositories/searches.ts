@@ -1,7 +1,7 @@
-import { desc, eq, getTableColumns, sql } from "drizzle-orm";
+import { desc, eq, getTableColumns, gte, sql } from "drizzle-orm";
 
 import { getDb } from "../db";
-import { analyses, searches, searchResults } from "../db/schema";
+import { drafts, searches, searchResults } from "../db/schema";
 import type { Platform } from "../sources/types";
 
 export type Search = typeof searches.$inferSelect;
@@ -17,12 +17,20 @@ export async function createSearch(input: {
   return search;
 }
 
-export async function completeSearch(id: string, error?: string): Promise<void> {
+/**
+ * Marks a search as finished. `failed` means nothing could be searched; a
+ * `warning` keeps it completed but records what was missed (some keywords
+ * failed), so the page can say the results are incomplete.
+ */
+export async function completeSearch(
+  id: string,
+  outcome: { failed?: string; warning?: string } = {},
+): Promise<void> {
   await getDb()
     .update(searches)
     .set({
-      status: error ? "failed" : "completed",
-      error: error ?? null,
+      status: outcome.failed ? "failed" : "completed",
+      error: outcome.failed ?? outcome.warning ?? null,
       completedAt: new Date(),
     })
     .where(eq(searches.id, id));
@@ -44,12 +52,23 @@ export async function listRecentSearches(limit: number): Promise<SearchListItem[
     .select({
       ...getTableColumns(searches),
       postCount: sql<number>`count(${searchResults.postId})::int`,
-      contactCount: sql<number>`count(${analyses.id}) filter (where ${analyses.shouldContact})::int`,
+      // "To contact" = posts with a message, the same definition as the search
+      // page. That includes condolence messages a reviewer asked for.
+      contactCount: sql<number>`count(${drafts.id})::int`,
     })
     .from(searches)
     .leftJoin(searchResults, eq(searchResults.searchId, searches.id))
-    .leftJoin(analyses, eq(analyses.postId, searchResults.postId))
+    .leftJoin(drafts, eq(drafts.postId, searchResults.postId))
     .groupBy(searches.id)
     .orderBy(desc(searches.createdAt))
     .limit(limit);
+}
+
+/** How many searches were started since the given time, across all users. */
+export async function countSearchesSince(since: Date): Promise<number> {
+  const [row] = await getDb()
+    .select({ count: sql<number>`count(*)::int` })
+    .from(searches)
+    .where(gte(searches.createdAt, since));
+  return row?.count ?? 0;
 }
