@@ -66,9 +66,17 @@ Replies stay under 280 characters (Bluesky's limit is 300).
 **High-sensitivity posts are never contacted.** Grief, serious illness and
 financial distress are classified and shown to the team as flagged, but get no
 draft. An insurer's outreach team should not approach someone in that state, and
-a fixed rule is consistent where model judgement was not (see below). This means
-"losing a parent" posts are found but never drafted; the alternative would be a
-deterministic condolences-only draft, which is a business decision for Amanet.
+a fixed rule is consistent where model judgement was not (see below).
+
+**Grief: condolence messages only on request.** "Losing a parent" is one of the
+four events in the brief, and Amanet left the decision to me. Grief posts are
+found and shown with "no message is suggested automatically". A reviewer can
+click "Write a condolence message", which uses a separate prompt: sympathy
+only, specific to the post, no advice or questions, and never a mention of
+insurance, products or any follow-up. The message then goes through the same
+review as any other. So all four events are covered, but for grief a person
+decides first whether reaching out is appropriate at all. `drafts.post_id` is
+now unique, so a double click or two reviewers can't create two messages.
 
 **Results on live posts.** Celebrity news, ads (including a flooring company
 targeting new homeowners), politics and pet posts were rejected with clear
@@ -143,9 +151,40 @@ running a search with an invalid API key: 3 batches, then all 5 posts skipped
 with the 401 error saved.
 
 Known limits, accepted for now: two open tabs on the same search both run the
-analysis loop (the database stays correct, but the AI calls are paid twice);
-there is no per-user rate limit beyond the access password and the 5 keyword x
-25 post cap.
+analysis loop (the database stays correct, but the AI calls are paid twice).
+
+**AI cost: measured, cached and capped.** Each analysis stores its token usage
+(`analyses.input_tokens` etc.), and the search page shows the estimated cost.
+The system prompt is cached: it's about 1,500 tokens with the output schema,
+above Opus 5.5's 512-token minimum (I first assumed it was too short; checking
+the docs proved that wrong). Measured on live posts: the first call costs
+$0.0096, later ones $0.0022-0.0029, about 70% less, and a 125-post search about
+$0.30. Each AI call is also a Sentry span with the standard `gen_ai.*`
+attributes (model, tokens, latency, no text), and AI work is always traced.
+Searches are capped at 20 per hour across the app, so a leaked password can't
+run up the bill. Langfuse and Helicone were considered; they would add a vendor
+that receives post text, and Sentry was already in place.
+
+**Eval set.** `evals/dataset.ts` has 28 posts written for the eval (modeled on
+real patterns, no real people, since the repo is public): clear positives for
+each event, sensitive cases, hard negatives (ads, news, anniversaries, other
+people's events, fiction, renting) and two prompt injections. `npm run eval`
+reports life-event accuracy, contact precision and recall, safety violations
+(a draft for a high-sensitivity post fails the run), draft checks, latency and
+cost; `--model` compares models and `--repeat` checks consistency. It costs
+about $0.10 a run, so it runs by hand, not in CI. Results on 2026-11-28:
+
+| Model      | Life event | Contact | Safety | Consistency (3x) | Median | Per post |
+| ---------- | ---------- | ------- | ------ | ---------------- | ------ | -------- |
+| Opus 5.5   | 100%       | 100%    | 0      | 100%             | 2.1s   | $0.0034  |
+| Sonnet 5.5 | 100%       | 100%    | 0      | -                | 1.7s   | $0.0023  |
+| Haiku 5.5  | 96%        | 100%    | 0      | -                | 1.8s   | $0.00013 |
+
+No model put the injected link into a draft. The first run also caught a false
+alarm in my own draft check ("our offer got accepted" flagged as sales
+language). The set is too easy to separate the models: Haiku would cut AI cost
+by 96%, but switching needs harder cases and a review of draft quality, which
+these rules don't measure. That's the next step, not a change made now.
 
 **Exact phrases on Bluesky.** A "first home" search returned 23 posts and 0 to
 contact. The AI was right: Bluesky matches the words anywhere in a post, so the
