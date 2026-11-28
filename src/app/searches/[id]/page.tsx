@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { AnalysisProgress } from "@/components/analysis-progress";
 import { ReviewItemCard } from "@/components/review-item-card";
+import { ShowMore } from "@/components/show-more";
 import { CardSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { formatDate, formatUsd } from "@/lib/labels";
 import { estimateCostUsd } from "@/server/ai/cost";
@@ -51,8 +52,16 @@ async function SearchView({ params }: { params: Promise<{ id: string }> }) {
     0,
   );
   const remaining = progress.total - progress.analyzed - progress.gaveUp;
+  // Three groups: messages to review; real life events too sensitive for an
+  // automatic message, where a person decides; and everything else.
   const toContact = items.filter((item) => item.draft);
-  const others = items.filter((item) => !item.draft);
+  const sensitive = items.filter(
+    (item) =>
+      !item.draft &&
+      item.analysis?.sensitivity === "high" &&
+      item.analysis.lifeEvent !== "none",
+  );
+  const others = items.filter((item) => !item.draft && !sensitive.includes(item));
 
   return (
     <>
@@ -92,13 +101,31 @@ async function SearchView({ params }: { params: Promise<{ id: string }> }) {
         <h2 className="text-lg font-semibold">To contact ({toContact.length})</h2>
         {toContact.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            No one to contact yet. Try different phrases: people describe their own life
-            events in many ways.
+            {sensitive.length > 0
+              ? `No one to contact automatically. ${sensitive.length} sensitive ${sensitive.length === 1 ? "post needs" : "posts need"} your decision below.`
+              : "No one to contact yet. Try different phrases: people describe their own life events in many ways."}
           </p>
         ) : (
-          toContact.map((item) => <ReviewItemCard key={item.post.id} item={item} />)
+          <ShowMore>
+            {toContact.map((item) => (
+              <ReviewItemCard key={item.post.id} item={item} />
+            ))}
+          </ShowMore>
         )}
       </section>
+
+      {sensitive.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">
+            Sensitive: your decision ({sensitive.length})
+          </h2>
+          <ShowMore>
+            {sensitive.map((item) => (
+              <ReviewItemCard key={item.post.id} item={item} />
+            ))}
+          </ShowMore>
+        </section>
+      )}
 
       {others.length > 0 && (
         <details className="space-y-3">
@@ -106,9 +133,11 @@ async function SearchView({ params }: { params: Promise<{ id: string }> }) {
             Not suggested for outreach ({others.length})
           </summary>
           <div className="mt-3 space-y-3">
-            {others.map((item) => (
-              <ReviewItemCard key={item.post.id} item={item} />
-            ))}
+            <ShowMore>
+              {others.map((item) => (
+                <ReviewItemCard key={item.post.id} item={item} />
+              ))}
+            </ShowMore>
           </div>
         </details>
       )}

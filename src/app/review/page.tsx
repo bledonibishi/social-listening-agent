@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { ReviewItemCard } from "@/components/review-item-card";
+import { ShowMore } from "@/components/show-more";
 import { CardSkeleton, Skeleton } from "@/components/ui/skeleton";
 import type { DraftStatus } from "@/lib/draft-rules";
 import { draftStatusLabels } from "@/lib/labels";
@@ -64,9 +65,11 @@ async function ReviewList({
         <p className="text-muted-foreground text-sm">{draftStatusLabels[status].empty}</p>
       ) : (
         <div className="space-y-3">
-          {items.map((item) => (
-            <ReviewItemCard key={item.post.id} item={item} />
-          ))}
+          <ShowMore>
+            {items.map((item) => (
+              <ReviewItemCard key={item.post.id} item={item} />
+            ))}
+          </ShowMore>
         </div>
       )}
     </>
