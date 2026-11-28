@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { AnalysisProgress } from "@/components/analysis-progress";
 import { ReviewItemCard } from "@/components/review-item-card";
+import { ShowMore } from "@/components/show-more";
 import { CardSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { formatDate, formatUsd } from "@/lib/labels";
 import { estimateCostUsd } from "@/server/ai/cost";
@@ -105,7 +106,11 @@ async function SearchView({ params }: { params: Promise<{ id: string }> }) {
               : "No one to contact yet. Try different phrases: people describe their own life events in many ways."}
           </p>
         ) : (
-          toContact.map((item) => <ReviewItemCard key={item.post.id} item={item} />)
+          <ShowMore>
+            {toContact.map((item) => (
+              <ReviewItemCard key={item.post.id} item={item} />
+            ))}
+          </ShowMore>
         )}
       </section>
 
@@ -114,9 +119,11 @@ async function SearchView({ params }: { params: Promise<{ id: string }> }) {
           <h2 className="text-lg font-semibold">
             Sensitive: your decision ({sensitive.length})
           </h2>
-          {sensitive.map((item) => (
-            <ReviewItemCard key={item.post.id} item={item} />
-          ))}
+          <ShowMore>
+            {sensitive.map((item) => (
+              <ReviewItemCard key={item.post.id} item={item} />
+            ))}
+          </ShowMore>
         </section>
       )}
 
@@ -126,9 +133,11 @@ async function SearchView({ params }: { params: Promise<{ id: string }> }) {
             Not suggested for outreach ({others.length})
           </summary>
           <div className="mt-3 space-y-3">
-            {others.map((item) => (
-              <ReviewItemCard key={item.post.id} item={item} />
-            ))}
+            <ShowMore>
+              {others.map((item) => (
+                <ReviewItemCard key={item.post.id} item={item} />
+              ))}
+            </ShowMore>
           </div>
         </details>
       )}
