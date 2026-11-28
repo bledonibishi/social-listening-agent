@@ -46,3 +46,32 @@ export function prepareEditedBody(
   // Only store an edit if the reviewer actually changed something.
   return { editedBody: text === originalBody.trim() ? null : text };
 }
+
+/**
+ * The text that was approved: the reviewer's edit if there is one, otherwise
+ * the AI's draft. Once a draft is past review, the screen, Copy and the
+ * confirmation use this saved text, never unsaved local edits.
+ */
+export function messageToSend(draft: {
+  body: string;
+  editedBody: string | null;
+}): string {
+  return (draft.editedBody ?? draft.body).trim();
+}
+
+// Checks that don't rely on the model: a draft should be a personal note, so a
+// link or a sales word is worth a second look before sending (and is a sign a
+// post tried to steer the AI).
+const LINK = /https?:\/\/|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|co|app|ly|me|link)\b/i;
+const SALES_WORDS =
+  // Not "offer" on its own: "our offer got accepted" is how people describe
+  // buying a house (the eval caught this false alarm).
+  /\b(?:insurance|insure|polic(?:y|ies)|quotes?|coverage|premiums?|discounts?|special offer|limited offer|sign up|dm me|message me|link in bio)\b/i;
+
+export function draftWarnings(text: string): string[] {
+  const warnings: string[] = [];
+  if (LINK.test(text)) warnings.push("Contains a link");
+  const sales = text.match(SALES_WORDS);
+  if (sales) warnings.push(`Mentions “${sales[0]}”, which can read as a sales pitch`);
+  return warnings;
+}
