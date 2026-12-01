@@ -27,6 +27,20 @@ export const allowedFrom = {
 
 export type DraftAction = keyof typeof allowedFrom;
 
+/**
+ * Messages someone still has to act on: review them, or send the approved
+ * ones. "To contact" means these, everywhere; sent and set-aside messages are
+ * done.
+ */
+export const OPEN_STATUSES = [
+  "pending",
+  "approved",
+] as const satisfies readonly DraftStatus[];
+
+export function isOpen(status: DraftStatus): boolean {
+  return (OPEN_STATUSES as readonly DraftStatus[]).includes(status);
+}
+
 export function canApply(action: DraftAction, status: DraftStatus): boolean {
   return (allowedFrom[action] as DraftStatus[]).includes(status);
 }

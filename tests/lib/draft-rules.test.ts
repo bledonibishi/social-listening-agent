@@ -4,6 +4,7 @@ import {
   canApply,
   MAX_MESSAGE_LENGTH,
   draftWarnings,
+  isOpen,
   messageToSend,
   prepareEditedBody,
 } from "../../src/lib/draft-rules";
@@ -70,5 +71,14 @@ describe("draftWarnings", () => {
     expect(draftWarnings("Congrats on the keys! Enjoy the first night there.")).toEqual(
       [],
     );
+  });
+});
+
+describe("isOpen", () => {
+  it("counts only messages someone still has to act on", () => {
+    expect(isOpen("pending")).toBe(true);
+    expect(isOpen("approved")).toBe(true);
+    expect(isOpen("sent")).toBe(false);
+    expect(isOpen("rejected")).toBe(false);
   });
 });

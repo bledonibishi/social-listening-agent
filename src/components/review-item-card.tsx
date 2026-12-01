@@ -134,6 +134,13 @@ export function ReviewItemCard({ item }: { item: ReviewItem }) {
             <h3 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
               {grief ? "Condolence message" : messageHeadings[draft.status]}
             </h3>
+            {grief && (
+              // The AI's assessment above says not to contact; this explains why a
+              // message exists anyway.
+              <p className="text-muted-foreground text-xs">
+                Written on request by a reviewer. The AI never suggests one for grief.
+              </p>
+            )}
             <DraftEditor
               draft={draft}
               postUrl={post.url}
