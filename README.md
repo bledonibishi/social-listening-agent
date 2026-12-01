@@ -66,7 +66,7 @@ recent the event is.
 | Grief: a person decides                      | All four events are covered, but a condolence message is written only when a reviewer asks for one.                                       |
 | Human sends every message                    | The brief requires it. Bluesky's chat API could send DMs, but automatic sending would remove the review step.                             |
 | Cost measured, cached and capped             | Token usage is stored per analysis, the system prompt is cached (about 70% cheaper per post), and searches are capped per hour.           |
-| An eval set before changing the AI           | `npm run eval` measures accuracy, safety and cost on 28 written posts, so a prompt or model change can be judged with numbers.            |
+| A model chosen with an eval                  | `npm run eval` measures accuracy, safety and cost on 28 written posts. Haiku matched Opus on every decision at ~1/30 of the cost.         |
 | Sentry without personal data                 | Errors, timings and AI token counts only. No post text, handles, prompts, database values or user identity. EU region.                    |
 | Shared password                              | Enough to keep a demo private. Real user accounts are a next step.                                                                        |
 
@@ -77,9 +77,10 @@ are in [NOTES.md](NOTES.md).
 
 - **One source.** Reddit, Mastodon and X once API access allows; the adapter
   interface is ready for them.
-- **A cheaper model.** In the eval, Claude Haiku matched the decisions at about
-  4% of the cost. Switching needs a harder eval set and a review of draft
-  quality first.
+- **Draft quality isn't graded yet.** Production runs on Claude Haiku, chosen
+  with the eval (same decisions as Opus, 0 safety violations, about 30x
+  cheaper). The eval checks decisions and rules, not tone; a harder set with
+  graded drafts is the next step, and reviewers' edits are the signal to watch.
 - **Analysis runs from the browser.** Closing the tab pauses it (it continues on
   return), and two open tabs both analyze. A server-side queue would fix both.
 - **Bluesky DMs** only work if the author accepts messages from people they

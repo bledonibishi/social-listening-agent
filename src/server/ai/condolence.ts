@@ -35,8 +35,10 @@ export async function draftCondolence(post: NormalizedPost): Promise<string> {
     model: ANALYSIS_MODEL,
     max_tokens: 4000,
     output_config: { effort: "low", format: betaZodOutputFormat(condolenceSchema) },
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    // Haiku has no server-side fallback; the other models retry a refusal on one.
+    ...(ANALYSIS_MODEL.startsWith("claude-haiku")
+      ? {}
+      : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
     system: CONDOLENCE_PROMPT,
     messages: [{ role: "user", content: buildPostMessage(post) }],
   });
