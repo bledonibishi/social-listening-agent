@@ -231,6 +231,22 @@ those would contain post text or handles, so `src/lib/sentry-options.ts` turns
 them off, and Session Replay is not enabled. The project is in Sentry's EU
 region. Tracing samples 100% locally and 10% in production.
 
+**Functions run in Frankfurt.** A Sentry trace flagged an "N+1 query" in
+`analyzeBatch`. The repeated transactions are intentional (each post is saved
+on its own, so one failure doesn't affect the others), but the trace showed
+every database round trip took about 93ms, even a plain `begin`. Vercel ran
+the functions in `iad1` (Washington) while Neon is in Frankfurt, so every
+query crossed the Atlantic, adding 2-3 seconds per batch. `vercel.json` now
+pins the functions to `fra1`, next to the database, which also keeps the data
+processing in the EU.
+
+**Sampling fix.** The same trace showed AI requests were only sampled at 10%:
+Sentry decides when a request starts, when a Server Action is still just named
+`POST`, so my rule matching `analyzeBatch` never fired. Every `POST` (Server
+Actions, where the AI and database work happens) is now traced; pages stay at
+10%. Token counts were never affected: they're stored in the database for
+every analysis.
+
 ## Where AI helped
 
 - Scaffolding the project, tooling and the Drizzle schema quickly.
