@@ -1,4 +1,6 @@
-import { desc, eq, getTableColumns, gte, sql } from "drizzle-orm";
+import { desc, eq, getTableColumns, gte, inArray, sql } from "drizzle-orm";
+
+import { OPEN_STATUSES } from "@/lib/draft-rules";
 
 import { getDb } from "../db";
 import { drafts, searches, searchResults } from "../db/schema";
@@ -52,9 +54,9 @@ export async function listRecentSearches(limit: number): Promise<SearchListItem[
     .select({
       ...getTableColumns(searches),
       postCount: sql<number>`count(${searchResults.postId})::int`,
-      // "To contact" = posts with a message, the same definition as the search
-      // page. That includes condolence messages a reviewer asked for.
-      contactCount: sql<number>`count(${drafts.id})::int`,
+      // "To contact" = messages someone still has to act on (OPEN_STATUSES),
+      // the same definition as the search page. Includes condolence messages.
+      contactCount: sql<number>`count(${drafts.id}) filter (where ${inArray(drafts.status, [...OPEN_STATUSES])})::int`,
     })
     .from(searches)
     .leftJoin(searchResults, eq(searchResults.searchId, searches.id))

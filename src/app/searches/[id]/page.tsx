@@ -7,6 +7,7 @@ import { AnalysisProgress } from "@/components/analysis-progress";
 import { ReviewItemCard } from "@/components/review-item-card";
 import { ShowMore } from "@/components/show-more";
 import { CardSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { isOpen } from "@/lib/draft-rules";
 import { formatDate, formatUsd } from "@/lib/labels";
 import { estimateCostUsd } from "@/server/ai/cost";
 import { countAnalysisProgress, getAnalysisUsage } from "@/server/repositories/posts";
@@ -52,9 +53,11 @@ async function SearchView({ params }: { params: Promise<{ id: string }> }) {
     0,
   );
   const remaining = progress.total - progress.analyzed - progress.gaveUp;
-  // Three groups: messages to review; real life events too sensitive for an
-  // automatic message, where a person decides; and everything else.
-  const toContact = items.filter((item) => item.draft);
+  // Four groups: messages someone still has to act on; real life events too
+  // sensitive for an automatic message, where a person decides; messages that
+  // are done (sent or set aside); and everything else.
+  const toContact = items.filter((item) => item.draft && isOpen(item.draft.status));
+  const done = items.filter((item) => item.draft && !isOpen(item.draft.status));
   const sensitive = items.filter(
     (item) =>
       !item.draft &&
@@ -125,6 +128,21 @@ async function SearchView({ params }: { params: Promise<{ id: string }> }) {
             ))}
           </ShowMore>
         </section>
+      )}
+
+      {done.length > 0 && (
+        <details className="space-y-3">
+          <summary className="text-muted-foreground hover:text-foreground focus-visible:ring-ring cursor-pointer rounded-sm text-sm font-medium outline-none focus-visible:ring-2">
+            Done: sent or not contacting ({done.length})
+          </summary>
+          <div className="mt-3 space-y-3">
+            <ShowMore>
+              {done.map((item) => (
+                <ReviewItemCard key={item.post.id} item={item} />
+              ))}
+            </ShowMore>
+          </div>
+        </details>
       )}
 
       {others.length > 0 && (
