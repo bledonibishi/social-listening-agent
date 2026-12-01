@@ -22,7 +22,10 @@ export const sentryOptions = {
     name: string;
     inheritOrSampleWith: (fallbackRate: number) => number;
   }) => {
-    if (isDevelopment || /analyzeBatch|startSearch|condolence/i.test(name)) return 1.0;
+    // Sentry decides when a request starts, when a Server Action is still just
+    // named "POST" (not "analyzeBatch"). Server Actions are where the AI and
+    // database work happens, so every POST is traced; pages stay at 10%.
+    if (isDevelopment || name.startsWith("POST")) return 1.0;
     return inheritOrSampleWith(0.1);
   },
   dataCollection: {
