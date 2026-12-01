@@ -9,7 +9,7 @@ import { toTokenUsage, type ApiUsage, type TokenUsage } from "./cost";
 import { buildPostMessage, SYSTEM_PROMPT } from "./prompts";
 import { postAnalysisSchema, type PostAnalysisOutput } from "./schema";
 
-export const ANALYSIS_MODEL = "claude-opus-5-5";
+export const ANALYSIS_MODEL = "claude-haiku-5-5";
 
 /** The analysis in the shape the rest of the app (and the database) uses. */
 export interface PostAnalysis {

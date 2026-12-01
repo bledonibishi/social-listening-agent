@@ -186,6 +186,19 @@ language). The set is too easy to separate the models: Haiku would cut AI cost
 by 96%, but switching needs harder cases and a review of draft quality, which
 these rules don't measure. That's the next step, not a change made now.
 
+**Switched to Haiku 5.5.** I decided to run production on `claude-haiku-5-5`.
+Before switching I ran the eval 3 times on Haiku: 100% on life event and
+contact decision, 0 safety violations, 1.5s median, $0.00011 per post (about
+30x cheaper than Opus). Consistency was 93%: two posts alternated between two
+answers that are both correct (an anniversary as `none` or `buying_home`,
+renting as `other` or `none`), and the contact decision never changed. The
+safety rules don't depend on the model, so a weaker judgement can't cause an
+automatic message to a sensitive post. Haiku has no server-side fallback for
+refusals, so both AI calls only send `fallbacks` on other models. Condolence
+messages also use Haiku; a live test read well. Risk accepted: draft quality
+isn't graded by the eval yet, so reviewers' edit rate (`edited_body`) is the
+signal to watch, and switching back is one constant (`ANALYSIS_MODEL`).
+
 **Exact phrases on Bluesky.** A "first home" search returned 23 posts and 0 to
 contact. The AI was right: Bluesky matches the words anywhere in a post, so the
 results were Thanksgiving posts and "home game" news. Multi-word keywords are
